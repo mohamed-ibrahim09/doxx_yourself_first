@@ -1,0 +1,21 @@
+{
+  "CORSRules": [
+    {
+      "ID": "dyf-web-only",
+      "AllowedHeaders": [
+        "*"
+      ],
+      "AllowedMethods": [
+        "POST",
+        "GET"
+      ],
+      "AllowedOrigins": [
+        "https://d1pzzz1nzvwafv.cloudfront.net"
+      ],
+      "ExposeHeaders": [
+        "ETag"
+      ],
+      "MaxAgeSeconds": 600
+    }
+  ]
+}

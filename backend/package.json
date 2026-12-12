@@ -1,0 +1,34 @@
+{
+  "name": "dyf-api",
+  "version": "1.0.0",
+  "description": "Doxx Yourself First - photo OSINT-exposure scanner API",
+  "private": true,
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "check": "for f in $(find src scripts test -name '*.js' -o -name '*.mjs'); do node --check $f || exit 1; done",
+    "selftest": "node scripts/selftest.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1185.0",
+    "@aws-sdk/client-comprehend": "^3.1185.0",
+    "@aws-sdk/client-dynamodb": "^3.1185.0",
+    "@aws-sdk/client-rekognition": "^3.1185.0",
+    "@aws-sdk/client-s3": "^3.1185.0",
+    "@aws-sdk/client-textract": "^3.1185.0",
+    "@aws-sdk/lib-dynamodb": "^3.1185.0",
+    "@aws-sdk/s3-presigned-post": "^3.1185.0",
+    "@aws-sdk/s3-request-presigner": "^3.1185.0",
+    "aws-jwt-verify": "^5.2.1",
+    "exifr": "^7.1.3",
+    "express": "^4.22.3",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "sharp": "^0.35.6"
+  }
+}

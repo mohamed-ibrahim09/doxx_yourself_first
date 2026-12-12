@@ -1,0 +1,134 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "UploadOriginalsViaPresignedPost",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject"
+      ],
+      "Resource": "arn:aws:s3:::dyf-app-339713022428/originals/*"
+    },
+    {
+      "Sid": "ReadOriginalsAndSafe",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::dyf-app-339713022428/originals/*",
+        "arn:aws:s3:::dyf-app-339713022428/safe/*"
+      ]
+    },
+    {
+      "Sid": "WriteSafeCopies",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject"
+      ],
+      "Resource": "arn:aws:s3:::dyf-app-339713022428/safe/*"
+    },
+    {
+      "Sid": "BurnOriginals",
+      "Effect": "Allow",
+      "Action": [
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::dyf-app-339713022428/originals/*"
+    },
+    {
+      "Sid": "ReadDeployArtifacts",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject"
+      ],
+      "Resource": "arn:aws:s3:::dyf-deploy-339713022428/*"
+    },
+    {
+      "Sid": "ListDeployArtifacts",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket"
+      ],
+      "Resource": "arn:aws:s3:::dyf-deploy-339713022428"
+    },
+    {
+      "Sid": "ScanRecords",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:Query",
+        "dynamodb:Scan"
+      ],
+      "Resource": "arn:aws:dynamodb:us-east-1:339713022428:table/dyf-scans"
+    },
+    {
+      "Sid": "RekognitionImageAnalysis",
+      "Effect": "Allow",
+      "Action": [
+        "rekognition:DetectText",
+        "rekognition:DetectLabels",
+        "rekognition:DetectFaces"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "BedrockNova2Lite",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock:InvokeModel"
+      ],
+      "Resource": [
+        "arn:aws:bedrock:us-east-1:339713022428:inference-profile/us.amazon.nova-2-lite-v1:0",
+        "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-2-lite-v1:0",
+        "arn:aws:bedrock:us-east-2::foundation-model/amazon.nova-2-lite-v1:0",
+        "arn:aws:bedrock:us-west-2::foundation-model/amazon.nova-2-lite-v1:0"
+      ]
+    },
+    {
+      "Sid": "ReadAppConfig",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:GetParameter",
+        "ssm:GetParameters"
+      ],
+      "Resource": "arn:aws:ssm:us-east-1:339713022428:parameter/dyf/*"
+    },
+    {
+      "Sid": "ExplicitGuardrails",
+      "Effect": "Deny",
+      "Action": [
+        "s3:PutBucketPolicy",
+        "s3:DeleteBucketPolicy",
+        "s3:PutBucketAcl",
+        "s3:PutObjectAcl",
+        "s3:PutBucketPublicAccessBlock",
+        "s3:DeleteBucketPublicAccessBlock",
+        "s3:PutAccountPublicAccessBlock",
+        "s3:PutBucketOwnershipControls",
+        "s3:DeleteBucket",
+        "dynamodb:DeleteTable",
+        "iam:*",
+        "rekognition:RecognizeCelebrities",
+        "rekognition:SearchFacesByImage",
+        "rekognition:IndexFaces"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "OnlyOwnParameters",
+      "Effect": "Deny",
+      "Action": [
+        "ssm:GetParameter",
+        "ssm:GetParameters",
+        "ssm:GetParametersByPath",
+        "ssm:GetParameterHistory"
+      ],
+      "NotResource": [
+        "arn:aws:ssm:us-east-1:339713022428:parameter/dyf/*"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+[Unit]
+Description=Doxx Yourself First API (Node.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dyf
+Group=dyf
+WorkingDirectory=/opt/dyf/current
+EnvironmentFile=/etc/dyf/app.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/env node src/server.js
+Restart=on-failure
+RestartSec=3
+
+# Sandboxing / hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

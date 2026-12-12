@@ -1,0 +1,34 @@
+{
+  "Rules": [
+    {
+      "ID": "expire-originals-24h",
+      "Filter": {
+        "Prefix": "originals/"
+      },
+      "Status": "Enabled",
+      "Expiration": {
+        "Days": 1
+      }
+    },
+    {
+      "ID": "expire-safe-7d",
+      "Filter": {
+        "Prefix": "safe/"
+      },
+      "Status": "Enabled",
+      "Expiration": {
+        "Days": 7
+      }
+    },
+    {
+      "ID": "abort-mpu",
+      "Filter": {
+        "Prefix": ""
+      },
+      "Status": "Enabled",
+      "AbortIncompleteMultipartUpload": {
+        "DaysAfterInitiation": 1
+      }
+    }
+  ]
+}

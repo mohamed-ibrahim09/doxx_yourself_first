@@ -1,0 +1,32 @@
+/* Scan sequence: analyzing step ticker + dossier reveal overlay. Loaded lazily with the sequence chunk. */
+.seqsteps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; font: 600 0.72rem var(--mono); }
+.seqsteps li { display: inline-flex; align-items: baseline; gap: 5px; padding: 5px 8px; border: 1px solid var(--line-2); color: var(--muted); background: rgba(5, 7, 10, 0.7); transition: color 0.25s, border-color 0.25s, box-shadow 0.25s; }
+.seqsteps li i { font-style: normal; width: 1ch; }
+.seqsteps li span { font-weight: 400; opacity: 0.75; }
+.seqsteps li.is-now { color: #fff; border-color: var(--signal); box-shadow: 0 0 14px rgba(57, 255, 136, 0.35); }
+.seqsteps li.is-now i { color: var(--signal); animation: pulse 0.7s ease-in-out infinite alternate; }
+.seqsteps li.is-done { color: var(--signal); border-color: rgba(57, 255, 136, 0.5); }
+.seqticker { display: grid; gap: 10px; margin: 0 0 14px; }
+.seqticker__cap { margin: 0; font-size: 0.75rem; color: var(--muted); }
+
+.seq { position: absolute; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; transition: opacity 0.6s ease; contain: layout paint; }
+.seq.is-fade { opacity: 0; }
+.seq__dim { position: absolute; inset: 0; background: rgba(5, 7, 10, 0.3); }
+.seq__safe { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 1.25s ease; }
+.seq.is-blur .seq__safe { opacity: 1; }
+.seq__line { position: absolute; inset: 0; transform: translateY(-100%); will-change: transform; background: linear-gradient(180deg, transparent calc(100% - 48px), var(--accent-soft) calc(100% - 1px), var(--accent) calc(100% - 1px)); border-bottom: 0; box-shadow: none; }
+.seq__box { position: absolute; border: 1.5px solid var(--c); border-radius: 2px; opacity: 0; transform: scale(1.04); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55); }
+.seq__box.is-in { opacity: 1; transform: none; animation: seqpop 0.28s var(--ease) both; }
+.seq__box.is-in { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); }
+.seq__box.will-blur { transition: backdrop-filter 1.2s ease, background-color 1.2s ease; }
+.seq.is-blur .seq__box.will-blur { backdrop-filter: blur(11px); -webkit-backdrop-filter: blur(11px); background: color-mix(in srgb, var(--c) 8%, rgba(5, 7, 10, 0.06)); }
+.seq__tag { position: absolute; left: -2px; bottom: calc(100% + 2px); font: 700 0.62rem/1 var(--mono); padding: 3px 5px; background: var(--c); color: #0a0a0a; white-space: nowrap; }
+.seq__box:nth-child(n + 1) .seq__tag { transform-origin: left bottom; animation: seqtag 0.4s 0.25s both; }
+.seq__hud { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; transition: opacity 0.6s ease; }
+.seq__hud.is-fade { opacity: 0; }
+.seq__count { font-size: var(--fs-xs); color: var(--fg-4); }
+@keyframes seqpop { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: scale(1); } }
+@keyframes seqtag { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .seq, .seq__hud { display: none; }
+}

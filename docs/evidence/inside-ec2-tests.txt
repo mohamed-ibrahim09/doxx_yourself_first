@@ -1,0 +1,28 @@
+### Executed on i-0d3094f6063c8b18f via SSM Run Command (no SSH), 2026-12-06
+### whoami (instance role, no keys on disk)
+$ aws sts get-caller-identity
+{
+    "UserId": "AROAU6GDZLHODNC5UDFMZ:i-0d3094f6063c8b18f",
+    "Account": "339713022428",
+    "Arn": "arn:aws:sts::339713022428:assumed-role/dyf-ec2-app-role/i-0d3094f6063c8b18f"
+}
+$ ls ~/.aws  ->  no credentials file
+
+### TEST: app role tries to make the photo bucket public
+$ aws s3api put-bucket-policy --bucket dyf-app-339713022428 --policy '{...Principal:"*"...}'
+aws: [ERROR]: An error occurred (AccessDenied) when calling the PutBucketPolicy operation: User: arn:aws:sts::339713022428:assumed-role/dyf-ec2-app-role/i-0d3094f6063c8b18f is not authorized to perform: s3:PutBucketPolicy on resource: "arn:aws:s3:::dyf-app-339713022428" with an explicit deny in an identity-based policy
+exit=254
+
+### TEST: app role tries to create an IAM user (privilege escalation)
+$ aws iam create-user --user-name dyf-backdoor
+aws: [ERROR]: An error occurred (AccessDenied) when calling the CreateUser operation: User: arn:aws:sts::339713022428:assumed-role/dyf-ec2-app-role/i-0d3094f6063c8b18f is not authorized to perform: iam:CreateUser on resource: arn:aws:iam::339713022428:user/dyf-backdoor with an explicit deny in an identity-based policy.
+exit=254
+
+### TEST: app role tries to delete the DynamoDB table
+$ aws dynamodb delete-table --table-name dyf-scans
+aws: [ERROR]: An error occurred (AccessDeniedException) when calling the DeleteTable operation: User: arn:aws:sts::339713022428:assumed-role/dyf-ec2-app-role/i-0d3094f6063c8b18f is not authorized to perform: dynamodb:DeleteTable on resource: arn:aws:dynamodb:us-east-1:339713022428:table/dyf-scans with an explicit deny in an identity-based policy
+exit=254
+
+### TEST: IMDSv1 request without a session token (SSRF credential theft path)
+$ curl http://169.254.169.254/latest/meta-data/iam/security-credentials/
+HTTP 401

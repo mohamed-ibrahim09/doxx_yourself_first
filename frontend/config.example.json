@@ -1,0 +1,1 @@
+{ "region": "us-east-1", "userPoolId": "us-east-1_xxx", "userPoolClientId": "xxxx", "apiBase": "/api", "author": "Mohamed Elhadad", "mapApiKey": "v1.public.xxxx (optional)", "mapRegion": "us-east-1" }

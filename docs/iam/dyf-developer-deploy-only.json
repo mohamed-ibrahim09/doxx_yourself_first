@@ -1,0 +1,89 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "Observe",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeInstances",
+        "ec2:DescribeInstanceStatus",
+        "ssm:DescribeInstanceInformation",
+        "ssm:ListCommands",
+        "ssm:ListCommandInvocations",
+        "ssm:GetCommandInvocation",
+        "cloudfront:GetDistribution",
+        "cloudfront:ListDistributions",
+        "logs:Describe*",
+        "logs:Get*",
+        "logs:FilterLogEvents"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "DeployArtifacts",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:ListBucket"
+      ],
+      "Resource": [
+        "arn:aws:s3:::dyf-deploy-339713022428",
+        "arn:aws:s3:::dyf-deploy-339713022428/*"
+      ]
+    },
+    {
+      "Sid": "RunDeployOnTaggedInstanceOnly",
+      "Effect": "Allow",
+      "Action": "ssm:SendCommand",
+      "Resource": "arn:aws:ec2:us-east-1:339713022428:instance/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Project": "doxx-yourself-first"
+        }
+      }
+    },
+    {
+      "Sid": "RunShellDocument",
+      "Effect": "Allow",
+      "Action": "ssm:SendCommand",
+      "Resource": "arn:aws:ssm:us-east-1::document/AWS-RunShellScript"
+    },
+    {
+      "Sid": "StartStopTaggedInstance",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:StartInstances",
+        "ec2:StopInstances",
+        "ec2:RebootInstances"
+      ],
+      "Resource": "arn:aws:ec2:us-east-1:339713022428:instance/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Project": "doxx-yourself-first"
+        }
+      }
+    },
+    {
+      "Sid": "DevelopersNeverSeeUserPhotos",
+      "Effect": "Deny",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::dyf-app-339713022428/*"
+    },
+    {
+      "Sid": "NoDestructiveOps",
+      "Effect": "Deny",
+      "Action": [
+        "ec2:TerminateInstances",
+        "iam:*",
+        "dynamodb:DeleteTable",
+        "s3:DeleteBucket"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

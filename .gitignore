@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-mock/
+release/
+.env
+.env.*
+*.pem
+amplify_outputs.json
+config.json
+testdata/*.jpg
+.DS_Store

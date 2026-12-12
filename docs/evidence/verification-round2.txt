@@ -1,0 +1,42 @@
+### Verification round 2 — 2026-12-06 (after hardening fixes)
+
+## Hardening fixes applied
+- Security group dyf-web-sg: removed default IPv6 egress rule (::/0 all protocols).
+  Final state -> ingress: TCP 80 from pl-3b927c52 (CloudFront origin-facing) only; egress: TCP 443 to 0.0.0.0/0 only.
+- dyf-ec2-app-role: added explicit Deny "OnlyOwnParameters" (ssm:GetParameter/GetParameters/GetParametersByPath/GetParameterHistory,
+  NotResource arn:aws:ssm:us-east-1:339713022428:parameter/dyf/*) because the AWS-managed AmazonSSMManagedInstanceCore
+  policy otherwise allows reading ANY parameter in the account.
+
+## SSM scoping (run on the instance via SSM)
+own /dyf/app-config -> /dyf/app-config   (allowed)
+foreign param -> aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetParameter operation: User: arn:aws:sts::339713022428:assumed-role/dyf-ec2-app-role/i-0d3094f6063c8b18f is not authorized to perform: ssm:GetParameter on resource: arn:aws:ssm:us-east-1::parameter/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 with an explicit deny in an identity-based policy
+
+## T02 — HTTPS-only bucket policy (DenyInsecureTransport) applies even to the account administrator
+HTTPS (admin-signed presigned URL)            -> HTTP 200
+HTTP  (same admin-signed URL, no TLS)         -> AccessDenied: User: arn:aws:sts::339713022428:assumed-role/AWSReservedSSO_AdministratorAccess_ddb2d2c3abd31647/mohamed.elhadad is not authorized to perform: s3:GetObject on resource: "arn:aws:s3:::dyf-deploy-339713022428/releases/r1/dyf-api.service" with an explicit deny in a resource-based policy
+From the EC2 instance, plain HTTP to S3 never even leaves the box: curl exit 124 (timeout) — Security Group egress allows TCP 443 only.
+
+## T03 / T04 — presigned POST (upload) and presigned GET (share link), run on the instance with the instance role
+## (script: infra/verify-upload-policy.mjs, same SDK calls as the API)
+T03a valid 1 KB jpeg upload           -> HTTP 204
+T03b 11 MB upload (limit 10 MB)       -> HTTP 400 EntityTooLarge: Your proposed upload exceeds the maximum allowed size
+T03c Content-Type swapped to text/html-> HTTP 403 AccessDenied: Invalid according to Policy: Policy Condition failed: ["eq", "$Content-Type", "image/jpeg"]
+T03d key changed to another user      -> HTTP 403 AccessDenied: Invalid according to Policy: Policy Condition failed: ["eq", "$key", "originals/verify-eae8fa6c/be9e3204-....jpg"]
+T03e policy used after expiry (2 s)   -> HTTP 403 AccessDenied: Invalid according to Policy: Policy expired.
+T04a valid share link                 -> HTTP 200
+T04b link edited to another key       -> SignatureDoesNotMatch
+T04c link used after expiry (2 s)     -> AccessDenied - Request has expired
+cleanup: verification object deleted
+
+## T13 — Nginx origin secret (run on the instance against 127.0.0.1)
+no header        -> HTTP 403
+wrong header     -> HTTP 403
+(through CloudFront, which injects the secret: /api/health -> 200)
+
+## Live browser checks (headless Chromium against https://d1pzzz1nzvwafv.cloudfront.net)
+- Page loads with zero console errors / zero CSP violations.
+- Sign-in with a non-existent account -> Cognito returns generic "Incorrect username or password." (PreventUserExistenceErrors=ENABLED; no user enumeration).
+  Screenshots: images/live-landing.png, images/live-signin.png, images/live-signin-rejected.png
+
+## Secret scanning of the repository
+detect-secrets scan --all-files (excluding node_modules/builds): 1 hit = false positive (the word "secret" in docs/ARCHITECTURE.md prose). No AWS keys, no tokens, no passwords in source.

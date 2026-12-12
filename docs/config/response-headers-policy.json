@@ -1,0 +1,50 @@
+{
+  "Name": "dyf-security-headers",
+  "Comment": "Doxx Yourself First strict security headers",
+  "SecurityHeadersConfig": {
+    "XSSProtection": {
+      "Override": true,
+      "Protection": true,
+      "ModeBlock": true
+    },
+    "FrameOptions": {
+      "Override": true,
+      "FrameOption": "DENY"
+    },
+    "ReferrerPolicy": {
+      "Override": true,
+      "ReferrerPolicy": "strict-origin-when-cross-origin"
+    },
+    "ContentSecurityPolicy": {
+      "Override": true,
+      "ContentSecurityPolicy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://dyf-app-339713022428.s3.amazonaws.com https://dyf-app-339713022428.s3.us-east-1.amazonaws.com; connect-src 'self' https://cognito-idp.us-east-1.amazonaws.com https://cognito-identity.us-east-1.amazonaws.com https://dyf-app-339713022428.s3.amazonaws.com https://dyf-app-339713022428.s3.us-east-1.amazonaws.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://dyf-app-339713022428.s3.amazonaws.com https://dyf-app-339713022428.s3.us-east-1.amazonaws.com; object-src 'none'; upgrade-insecure-requests"
+    },
+    "ContentTypeOptions": {
+      "Override": true
+    },
+    "StrictTransportSecurity": {
+      "Override": true,
+      "IncludeSubdomains": true,
+      "Preload": false,
+      "AccessControlMaxAgeSec": 31536000
+    }
+  },
+  "CustomHeadersConfig": {
+    "Quantity": 1,
+    "Items": [
+      {
+        "Header": "Permissions-Policy",
+        "Value": "camera=(), microphone=(), geolocation=(), payment=()",
+        "Override": true
+      }
+    ]
+  },
+  "RemoveHeadersConfig": {
+    "Quantity": 1,
+    "Items": [
+      {
+        "Header": "Server"
+      }
+    ]
+  }
+}

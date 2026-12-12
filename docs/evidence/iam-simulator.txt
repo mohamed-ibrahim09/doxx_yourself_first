@@ -1,0 +1,13 @@
+### IAM Policy Simulator (SimulatePrincipalPolicy), 2026-12-06
+ROLE                 ACTION                            RESOURCE                                   DECISION
+dyf-ec2-app-role     s3:PutBucketPolicy                dyf-app-339713022428                       explicitDeny
+dyf-ec2-app-role     s3:PutObjectAcl                   dyf-app-339713022428/originals/x.jpg       explicitDeny
+dyf-ec2-app-role     iam:CreateUser                    *                                          explicitDeny
+dyf-ec2-app-role     rekognition:SearchFacesByImage    *                                          explicitDeny
+dyf-ec2-app-role     s3:GetObject                      dyf-app-339713022428/originals/u/x.jpg     allowed
+dyf-ec2-app-role     s3:DeleteObject                   dyf-app-339713022428/safe/u/x.jpg          implicitDeny
+dyf-auditor-role     ec2:TerminateInstances            instance/i-0d3094f6063c8b18f               implicitDeny
+dyf-auditor-role     s3:GetObject                      dyf-app-339713022428/originals/u/x.jpg     implicitDeny
+dyf-auditor-role     ec2:DescribeInstances             *                                          allowed (SecurityAudit)
+dyf-developer-role   s3:GetObject                      dyf-app-339713022428/originals/u/x.jpg     explicitDeny
+dyf-developer-role   ec2:TerminateInstances            instance/i-0d3094f6063c8b18f               explicitDeny

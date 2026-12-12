@@ -1,0 +1,37 @@
+/* Design tokens. Single source of truth for type, space, radii, elevation, colour, focus. */
+:root {
+  /* type scale (1.125 / 1.2 modular, rem) */
+  --fs-2xs: 0.6875rem; --fs-xs: 0.75rem; --fs-sm: 0.875rem; --fs-md: 1rem;
+  --fs-lg: 1.125rem; --fs-xl: 1.375rem; --fs-2xl: 1.75rem; --fs-3xl: 2.25rem; --fs-4xl: 3rem;
+  --lh-tight: 1.15; --lh-snug: 1.35; --lh-body: 1.55;
+  --tracking-caps: 0.08em;
+
+  /* spacing, 4px base */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px; --sp-8: 64px;
+
+  /* radii */
+  --radius-xs: 2px; --radius-sm: 4px; --radius-md: 6px; --radius-lg: 10px; --radius-pill: 999px;
+
+  /* surfaces (dark, green-signal identity) */
+  --surface-0: #05070a; --surface-1: #0a0f14; --surface-2: #0e151c; --surface-3: #131c25;
+  --border-subtle: #1a2530; --border-default: #273645; --border-control: #6a7f92;
+  --fg-1: #eef4f7; --fg-2: #d9e3ea; --fg-3: #b9c6d1; --fg-4: #8fa1b1; /* fg-4 >= 4.5:1 on all surfaces */
+
+  /* semantic */
+  --accent: #39ff88; --accent-strong: #2ee67a; --accent-ink: #03140a;
+  --accent-soft: rgba(57, 255, 136, 0.08); --accent-line: rgba(57, 255, 136, 0.45);
+  --danger: #ff4d5e; --danger-bg: #b3121f; --warning: #ff9f43; --caution: #f2d74b; --info: #5cc8ff; --success: #39ff88;
+
+  /* elevation (neutral shadows, no coloured glow) */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-2: 0 4px 14px -4px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.02);
+  --shadow-3: 0 24px 60px -24px rgba(0, 0, 0, 0.8);
+
+  /* focus */
+  --focus-ring: 0 0 0 2px var(--surface-0), 0 0 0 4px var(--accent);
+  --target: 44px;
+
+  /* motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-1: 0.12s; --dur-2: 0.2s;
+}

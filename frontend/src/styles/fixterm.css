@@ -1,0 +1,71 @@
+/* Fix it tab drawn as a terminal. Same family as .atk (surface-1, border-default, mono). Dark tokens only. */
+.fixterm { border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--surface-1); overflow: hidden; font: 400 var(--fs-sm)/1.5 var(--mono); color: var(--fg-2); }
+.fixterm--done { border-color: var(--accent-line); }
+
+.fixterm__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 36px; padding-inline: var(--sp-3) 0; background: var(--surface-2); border-block-end: 1px solid var(--border-subtle); }
+.fixterm__cmd { min-width: 0; color: var(--fg-4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fixterm__all { flex: none; min-height: var(--target); margin: -4px 0; padding: 0 var(--sp-3); background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; }
+.fixterm__all:hover { background: var(--accent-soft); }
+.fixterm__all:focus-visible, .fixterm__prompt input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.fixterm .fixlist { list-style: none; margin: 0; padding: 0; display: block; }
+.fixterm .fixrow { position: relative; border-block-end: 1px solid var(--border-subtle); }
+/* real checkbox kept, visually replaced by the [ ] marker; it still covers the row so clicks and focus work */
+.fixterm .fixbox { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.fixterm .fixbox::before, .fixterm .fixbox::after { content: none; display: none; }
+.fixterm .fixbox:disabled { cursor: default; }
+.fixrow__body { direction: ltr; display: grid; grid-template-columns: 4ch minmax(0, 1fr); gap: var(--sp-2); min-height: var(--target); padding: var(--sp-2) var(--sp-3); cursor: pointer; transition: background var(--dur-1); }
+.fixterm .fixrow:hover .fixrow__body { background: var(--surface-2); }
+.fixterm .fixbox:focus-visible + .fixrow__body { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--accent-soft); }
+.fixrow__mk::before { content: '[ ]'; color: var(--fg-4); transition: color var(--dur-1); }
+.fixrow.is-done .fixrow__mk::before { content: '[x]'; color: var(--accent); }
+.fixrow.is-auto .fixrow__mk::before { color: var(--fg-4); }
+.fixrow__main { display: grid; gap: 2px; min-width: 0; }
+.fixrow__top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-3); }
+.fixrow__t { flex: 1 1 14ch; min-width: 0; font-weight: 500; color: var(--fg-1); overflow-wrap: anywhere; text-align: start; }
+.fixrow.is-done .fixrow__t { color: var(--fg-4); text-decoration: line-through; text-decoration-color: var(--border-control); }
+.fixrow__sev { flex: none; color: var(--c); font-size: var(--fs-xs); letter-spacing: 0.04em; text-transform: uppercase; }
+.fixrow__auto { flex: none; font-style: normal; font-size: var(--fs-xs); color: var(--fg-4); }
+.fixrow__why { font-size: var(--fs-xs); color: var(--fg-3); overflow-wrap: anywhere; text-align: start; }
+.fixrow__why::before { content: '# '; color: var(--fg-4); }
+
+.fixterm__out { display: grid; gap: 2px; padding: var(--sp-3); }
+.fixterm__out p { margin: 0; }
+.fixterm__prog { color: var(--fg-3); white-space: nowrap; overflow: hidden; }
+.fixterm__fill { color: var(--accent); }
+.fixterm__rest { color: var(--fg-4); }
+.fixterm__quip { color: var(--fg-4); font-size: var(--fs-xs); min-height: 1.5em; overflow-wrap: anywhere; }
+.fixterm__safe { color: var(--fg-2); overflow-wrap: anywhere; }
+.fixterm__safe em { font-style: normal; color: var(--fg-4); }
+.fixterm__yn { font-weight: 600; color: var(--danger); }
+.fixterm__safe.is-safe .fixterm__yn { color: var(--accent); }
+.fixterm__ach { margin-block-start: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--accent-line); border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent); font-size: var(--fs-xs); overflow-wrap: anywhere; white-space: pre-wrap; }
+.fixterm__ach p { margin: 0; }
+
+.fixterm__fun { padding: 0 var(--sp-3) var(--sp-2); display: grid; gap: var(--sp-1); }
+.fixterm__prompt { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--target); color: var(--fg-4); }
+.fixterm__prompt span { flex: none; }
+.fixterm__prompt input { flex: 1; min-width: 0; min-height: var(--target); padding: 0; background: transparent; border: 0; color: var(--fg-1); font: inherit; caret-color: var(--accent); }
+.fixterm__prompt input::placeholder { color: var(--fg-4); opacity: 1; }
+.fixterm__reply { color: var(--fg-3); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.fixterm__reply p { margin: 0; }
+.fixterm__note { margin: 0; padding: var(--sp-2) var(--sp-3); border-block-start: 1px solid var(--border-subtle); color: var(--fg-4); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+
+@media (max-width: 560px) {
+  .fixterm { font-size: 0.8125rem; line-height: 1.4; }
+  .fixrow__body { grid-template-columns: 3.4ch minmax(0, 1fr); gap: 6px; padding: 6px var(--sp-2); }
+  .fixrow__why { font-size: 0.75rem; }
+  .fixterm__quip { min-height: 0; }
+  .fixterm__note { padding-block: 6px; }
+  .fixterm__out, .fixterm__fun { padding-inline: var(--sp-2); }
+  .fixterm__fun { padding-block-start: 0; }
+}
+@media (max-width: 360px) { .fixterm__pct { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .fixrow__body, .fixrow__mk::before { transition: none; }
+}
+@media (forced-colors: active) {
+  .fixterm, .fixterm__ach { border-color: CanvasText; }
+  .fixterm .fixbox:focus-visible + .fixrow__body, .fixterm__all:focus-visible, .fixterm__prompt input:focus-visible { outline: 2px solid Highlight; }
+  .fixterm__yn, .fixterm__fill { color: CanvasText; }
+}

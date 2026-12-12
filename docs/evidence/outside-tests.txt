@@ -1,0 +1,13 @@
+### TEST: direct hit on EC2 public IP, bypassing CloudFront (Security Group allows only CloudFront prefix list)
+$ curl -m 8 http://18.206.86.143/
+HTTP 000
+curl exit code: 28 (28 = timed out: packets dropped by the Security Group)
+
+### TEST: anonymous read of a user's original photo straight from S3
+$ curl https://dyf-app-339713022428.s3.us-east-1.amazonaws.com/originals/<victim-sub>/<scanId>.jpg
+<?xml version="1.0" encoding="UTF-8"?>
+<Error><Code>AccessDenied</Code><Message>Access Denied</Message><RequestId>SM9KSTRAJPDJJZCN</RequestId><HostId>lMewqX8yay7Bb3K0bjIkLkBGDojJMdAUjk0bakuhqFIXwoB1j1sQpKJ5AVOl1PdciY8whlpJOVo=</HostId></Error>
+
+### TEST: anonymous listing of the bucket
+<?xml version="1.0" encoding="UTF-8"?>
+<Error><Code>AccessDenied</Code><Message>Access Denied</Message><RequestId>SM9HEWP0VSNQ1WS4</RequestId><HostId>T6EXWuyl2Yc5A6fLCvbCVFBXKfHMShQAySD/iFrg+qvK96EKp1H/k6ViMQvn8Aw4Na2p4qGfBAQ=</HostId></Error>

@@ -1,0 +1,33 @@
+/* Correlation graph (lazy chunk). */
+.cg { display: grid; gap: 14px; }
+.cg__svg { width: 100%; height: auto; display: block; background: radial-gradient(ellipse at center, rgba(57, 255, 136, 0.05), transparent 70%), rgba(3, 5, 7, 0.55); border: 1px solid var(--line-2); border-radius: var(--r); overflow: visible; }
+.cg__link { --k: var(--sev-high); }
+.cg__link--place { --k: var(--sev-critical); }
+.cg__link--time { --k: var(--sev-medium); }
+.cg__link--theme { --k: var(--sev-low); }
+.cg__line { fill: none; stroke: var(--k); stroke-width: 2; stroke-linecap: round; opacity: 0.85; stroke-dasharray: 1; stroke-dashoffset: 1; animation: cgdraw 0.9s cubic-bezier(0.4, 0, 0.2, 1) forwards; filter: drop-shadow(0 0 3px var(--k)); }
+.cg__flow { fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; opacity: 0; stroke-dasharray: 0.035 0.965; stroke-dashoffset: 0; animation: cgflow 2.6s linear infinite; }
+.cg__pop { transform-box: fill-box; transform-origin: center; animation: cgpop 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.2) backwards; }
+.cg__node { animation: cgfloat 5.5s ease-in-out var(--fd, 0s) infinite; }
+.cg__halo { fill: none; stroke: var(--c); stroke-width: 1; opacity: 0.35; }
+.cg__disc { fill: var(--panel-2); }
+.cg__ring { fill: none; stroke: var(--c); stroke-width: 3; filter: drop-shadow(0 0 5px var(--c)); }
+.cg__ph { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linejoin: round; }
+.cg__ref { fill: #c9d5de; font: 600 11px var(--mono); text-anchor: middle; }
+.cg__hub { animation: cgpop 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.2) backwards; transform-box: fill-box; transform-origin: center; }
+.cg__hub rect { fill: #080c11; stroke: var(--k); stroke-width: 1.5; }
+.cg__hub text { fill: #fff; font: 700 10.5px var(--mono); text-anchor: middle; }
+.cg__hub--device { --k: var(--sev-high); } .cg__hub--place { --k: var(--sev-critical); } .cg__hub--time { --k: var(--sev-medium); } .cg__hub--theme { --k: var(--sev-low); }
+.cg__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; background: var(--line-2); border: 1px solid var(--line-2); }
+.cg__li { display: grid; gap: 2px; padding: 10px 14px 10px 16px; background: #0a0d12; border-left: 3px solid var(--k, var(--ctl)); }
+.cg__li b { color: #fff; font-size: 0.95rem; }
+.cg__li span { color: #b9c6d1; font-size: 0.85rem; }
+.cg__li--device { --k: var(--sev-high); } .cg__li--place { --k: var(--sev-critical); } .cg__li--time { --k: var(--sev-medium); } .cg__li--theme { --k: var(--sev-low); }
+@keyframes cgdraw { to { stroke-dashoffset: 0; } }
+@keyframes cgflow { 0% { opacity: 0.9; stroke-dashoffset: 0; } 100% { opacity: 0.9; stroke-dashoffset: -1; } }
+@keyframes cgpop { from { opacity: 0; transform: scale(0.4); } }
+@keyframes cgfloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .cg__line { animation: none; stroke-dashoffset: 0; }
+  .cg__flow, .cg__pop, .cg__node, .cg__hub { animation: none; }
+}
