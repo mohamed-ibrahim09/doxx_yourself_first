@@ -1,6 +1,6 @@
 # 🕵️ Doxx Yourself First: See What a Stalker Sees Before You Post
 
-![CI](https://github.com/mohamed-ibrahim09/doxx/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/mohamed-ibrahim09/doxx-yourself-first/actions/workflows/ci.yml/badge.svg)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 ![AWS](https://img.shields.io/badge/AWS-us--east--1-FF9900?style=flat-square&logo=amazonaws&logoColor=white)
 ![EC2](https://img.shields.io/badge/Amazon-EC2-FF9900?style=flat-square&logo=amazonec2&logoColor=white)

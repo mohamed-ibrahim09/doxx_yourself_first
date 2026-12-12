@@ -59,7 +59,7 @@ cover = f"""<div class="cover">
 <div class="lbl">SUPERVISED BY</div>
 <div class="prof">Prof. Youssif Ekramy</div>
 <div class="info">Faculty of Artificial Intelligence, Menofia University<br/>
-Platform: Amazon Web Services, us-east-1<br/>Date: December 2026<br/>Repository: github.com/mohamed-ibrahim09/doxx</div>
+Platform: Amazon Web Services, us-east-1<br/>Date: December 2026<br/>Repository: github.com/mohamed-ibrahim09/doxx-yourself-first</div>
 </div>"""
 doc = f"<html><head><meta charset='utf-8'><style>{CSS}</style></head><body>{cover}{body}</body></html>"
 out = os.path.join(DOCS, "PROPOSAL.pdf")
