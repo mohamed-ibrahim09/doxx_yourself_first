@@ -5,7 +5,8 @@
 | | |
 |---|---|
 | **Project** | Doxx Yourself First (DYF) |
-| **Author** | Mohamed Elhadad |
+| **Team** | Mohamed Ibrahim Elhadad, Mohamed Mahmoud Elfiky, Omar Abdelhamid Aboafsa, Malak Ahmed Awad, Menna Nour Eldemerdash, Gehad Montaser Hamoda |
+| **Supervisor** | Prof. Youssif Ekramy |
 | **Institution** | Faculty of Artificial Intelligence, Menofia University |
 | **Course** | Network & Cloud Security — Final Project |
 | **Platform** | Amazon Web Services, region `us-east-1` |
@@ -48,6 +49,7 @@ The app never identifies people. Faces are detected only so they can be blurred.
 ## 4. Features
 
 **User features**
+
 - Email sign-up and sign-in with optional TOTP MFA (Cognito, Amplify Authenticator UI)
 - Calm scan page with a case-intake form: photo slot (JPEG/PNG/WebP, max 10 MB, direct to S3), share-context chips (public, work, friends, marketplace) that calibrate the risk for that audience, and an on-device "Before you scan" preview (EXIF read in the browser; nothing uploaded until *Start scan*)
 - "Keep it on this device" switch: reads metadata and makes a clean copy in the browser, nothing uploaded
@@ -61,9 +63,20 @@ The app never identifies people. Faces are detected only so they can be blurred.
 - Case history with the analyst brief (own scans only); English and Arabic (right-to-left); reduced-motion respected; no sound
 
 **Admin feature (Cognito group `ADMIN`)**
+
 - Command Center: aggregate statistics only (scan counts, average risk, findings by category and severity, GPS leaks stripped). Admins never see images, e-mails or coordinates.
 
-## 5. AWS services and why
+## 5. The application in action
+
+Screenshots of the deployed application (scan of a fictional test photo).
+
+![Case file: risk score 100, analyst brief and detected regions](images/app-verdict.png)
+
+![Findings: GPS metadata, licence plate, house number, road sign](images/app-findings.png)
+
+![Before and after: the safe copy with sensitive regions blurred and no metadata](images/before-after.png)
+
+## 6. AWS services and why
 
 | Service | Role in DYF | Why this service |
 |---|---|---|
@@ -74,12 +87,14 @@ The app never identifies people. Faces are detected only so they can be blurred.
 | **AWS IAM** | Instance role, developer role, auditor role | Least privilege, temporary credentials, explicit-deny guardrails, separate permission levels |
 | **Amazon Cognito** (`dyf-users`) | User identity, JWTs, ADMIN group | Managed password policy, MFA and token revocation; no password storage in the app |
 | **Amazon Rekognition** | DetectText, DetectLabels, DetectFaces | Managed computer vision for OCR, objects and face boxes |
+| **Amazon Textract** | AnalyzeDocument (forms) and AnalyzeID | Reads labelled fields on documents, boarding passes and IDs that plain OCR returns as loose text |
+| **Amazon Comprehend** | DetectPiiEntities | Finds names, addresses, phone numbers and e-mails in the extracted text |
 | **Amazon Bedrock** (Claude Haiku 5.5) | Multimodal reasoning: the "Attacker's View" | Turns detections into human-readable risk; reads non-Latin text; pay-per-token |
 | **Amazon DynamoDB** (`dyf-scans`) | Scan results per user | Serverless, encrypted at rest with KMS, partitioned by user ID |
 | **AWS Systems Manager** | Parameter Store (config + SecureString secret), Session Manager, Run Command | No SSH keys, no secrets in code, auditable deployments |
 | **AWS IAM Identity Center** | Human administrator access | SSO with short-lived credentials instead of IAM users and access keys |
 
-## 6. User roles and permission levels
+## 7. User roles and permission levels
 
 | Role | Identity | Can | Cannot |
 |---|---|---|---|
@@ -91,7 +106,7 @@ The app never identifies people. Faces are detected only so they can be blurred.
 | **Auditor** | IAM role `dyf-auditor-role` | Read security configuration (SecurityAudit) | Read object contents or change anything |
 | **Cloud administrator** | IAM Identity Center (AdministratorAccess) | Build and tear down the environment | Not used by the application at runtime |
 
-## 7. Success criteria
+## 8. Success criteria
 
 1. A photo with EXIF GPS, a visible plate and a boarding pass produces CRITICAL/HIGH findings, a risk score of at least 70, and a safe copy with the regions blurred and no metadata (checked with `exiftool`).
 2. Anonymous requests to any S3 object return `AccessDenied`; the bucket cannot be made public by the application role.
@@ -100,6 +115,6 @@ The app never identifies people. Faces are detected only so they can be blurred.
 5. The EC2 instance cannot be reached directly from the Internet (port 80 or 22); IMDSv1 is rejected.
 6. All deliverables are submitted (proposal, architecture diagram, source code, report PDF, demo video), and all AWS resources are deleted after grading.
 
-## 8. Estimated cost
+## 9. Estimated cost
 
 A one-hour live demo costs about **USD 0.30**: EC2 t3.small ≈ $0.0209/h, public IPv4 ≈ $0.005/h, Bedrock Claude Haiku 5.5 ≈ $0.10 / $0.50 per million input/output tokens, Rekognition ≈ $0.001 per image per API. CloudFront, Cognito, DynamoDB and S3 stay within the free tier at demo volume. Resources are deleted after the project (see `DEPLOYMENT.md` → Teardown).
