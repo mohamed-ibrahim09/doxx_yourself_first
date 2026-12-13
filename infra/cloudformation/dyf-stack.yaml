@@ -1,0 +1,557 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Doxx Yourself First - the whole project in one stack (EC2, CloudFront, S3, DynamoDB, Cognito, IAM, SSM).
+  Delete the stack to switch everything off; create it again (infra/cloudformation/up.sh) to bring it back.
+  The deploy bucket and the /dyf/origin-secret parameter live OUTSIDE the stack on purpose.
+
+Parameters:
+  OriginSecret:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    Description: Shared value of the X-Origin-Verify header (CloudFront -> Nginx). up.sh reads it from SSM /dyf/origin-secret.
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: VPC of the instance (the default VPC in the reference deployment).
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Public subnet of the instance.
+  InstanceType:
+    Type: String
+    Default: t3.small
+  AmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+  CloudFrontPrefixListId:
+    Type: String
+    Default: pl-3b927c52
+    Description: AWS-managed prefix list com.amazonaws.global.cloudfront.origin-facing (us-east-1).
+  BedrockModelId:
+    Type: String
+    Default: us.anthropic.claude-haiku-5-5
+  OwnerTag:
+    Type: String
+    Default: mohamed.elhadad
+
+Resources:
+  # ---------------------------------------------------------------- S3 (app bucket)
+  AppBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub dyf-app-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - BucketKeyEnabled: true
+            ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-originals-24h
+            Status: Enabled
+            Prefix: originals/
+            ExpirationInDays: 1
+          - Id: expire-safe-7d
+            Status: Enabled
+            Prefix: safe/
+            ExpirationInDays: 7
+          - Id: abort-mpu
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      CorsConfiguration:
+        CorsRules:
+          - Id: dyf-web-only
+            AllowedHeaders: ["*"]
+            AllowedMethods: [POST, GET]
+            AllowedOrigins:
+              - !Sub https://${Distribution.DomainName}
+            ExposedHeaders: [ETag]
+            MaxAge: 600
+      Tags:
+        - { Key: Project, Value: doxx-yourself-first }
+        - { Key: Owner, Value: !Ref OwnerTag }
+
+  AppBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref AppBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt AppBucket.Arn
+              - !Sub ${AppBucket.Arn}/*
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  # ---------------------------------------------------------------- DynamoDB
+  ScansTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: dyf-scans
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: userId, AttributeType: S }
+        - { AttributeName: scanId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: userId, KeyType: HASH }
+        - { AttributeName: scanId, KeyType: RANGE }
+      SSESpecification:
+        SSEEnabled: true
+        SSEType: KMS
+      Tags:
+        - { Key: Project, Value: doxx-yourself-first }
+        - { Key: Owner, Value: !Ref OwnerTag }
+        - { Key: Course, Value: Network-Cloud-Security }
+
+  # ---------------------------------------------------------------- Cognito
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: dyf-users
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      UsernameConfiguration:
+        CaseSensitive: false
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+          TemporaryPasswordValidityDays: 3
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - { Priority: 1, Name: verified_email }
+      MfaConfiguration: OPTIONAL
+      EnabledMfas: [SOFTWARE_TOKEN_MFA]
+      # INACTIVE so that deleting the stack can remove the pool (the hand-built pool used ACTIVE).
+      DeletionProtection: INACTIVE
+      UserPoolTags:
+        Project: doxx-yourself-first
+        Owner: !Ref OwnerTag
+        Course: Network-Cloud-Security
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: dyf-web
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      RefreshTokenValidity: 1
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: days
+      EnableTokenRevocation: true
+      PreventUserExistenceErrors: ENABLED
+
+  AdminGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId: !Ref UserPool
+      GroupName: ADMIN
+      Description: "Command Center access: aggregate stats only"
+
+  # ---------------------------------------------------------------- IAM
+  AppRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: dyf-ec2-app-role
+      Description: Doxx Yourself First EC2 app role - least privilege
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: dyf-app-least-privilege
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: UploadOriginalsViaPresignedPost
+                Effect: Allow
+                Action: ["s3:PutObject"]
+                Resource: !Sub arn:aws:s3:::dyf-app-${AWS::AccountId}/originals/*
+              - Sid: ReadOriginalsAndSafe
+                Effect: Allow
+                Action: ["s3:GetObject"]
+                Resource:
+                  - !Sub arn:aws:s3:::dyf-app-${AWS::AccountId}/originals/*
+                  - !Sub arn:aws:s3:::dyf-app-${AWS::AccountId}/safe/*
+              - Sid: WriteSafeCopies
+                Effect: Allow
+                Action: ["s3:PutObject"]
+                Resource: !Sub arn:aws:s3:::dyf-app-${AWS::AccountId}/safe/*
+              - Sid: BurnOriginals
+                Effect: Allow
+                Action: ["s3:DeleteObject"]
+                Resource: !Sub arn:aws:s3:::dyf-app-${AWS::AccountId}/originals/*
+              - Sid: ReadDeployArtifacts
+                Effect: Allow
+                Action: ["s3:GetObject"]
+                Resource: !Sub arn:aws:s3:::dyf-deploy-${AWS::AccountId}/*
+              - Sid: ListDeployArtifacts
+                Effect: Allow
+                Action: ["s3:ListBucket"]
+                Resource: !Sub arn:aws:s3:::dyf-deploy-${AWS::AccountId}
+              - Sid: ScanRecords
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:Query
+                  - dynamodb:Scan
+                Resource: !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/dyf-scans
+              - Sid: RekognitionImageAnalysis
+                Effect: Allow
+                Action: [rekognition:DetectText, rekognition:DetectLabels, rekognition:DetectFaces]
+                Resource: "*"
+              - Sid: BedrockHaiku55
+                Effect: Allow
+                Action: ["bedrock:InvokeModel"]
+                Resource:
+                  - !Sub arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${BedrockModelId}
+                  - arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-5-5
+                  - arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-5-5
+                  - arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-5-5
+              - Sid: ComprehendPiiDetection
+                Effect: Allow
+                Action: ["comprehend:DetectPiiEntities"]
+                Resource: "*"
+              - Sid: TextractFormAnalysis
+                Effect: Allow
+                Action: [textract:AnalyzeDocument, textract:AnalyzeID]
+                Resource: "*"
+              - Sid: ReadAppConfig
+                Effect: Allow
+                Action: [ssm:GetParameter, ssm:GetParameters]
+                Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/dyf/*
+              - Sid: ExplicitGuardrails
+                Effect: Deny
+                Action:
+                  - s3:PutBucketPolicy
+                  - s3:DeleteBucketPolicy
+                  - s3:PutBucketAcl
+                  - s3:PutObjectAcl
+                  - s3:PutBucketPublicAccessBlock
+                  - s3:PutAccountPublicAccessBlock
+                  - s3:PutBucketOwnershipControls
+                  - s3:DeleteBucket
+                  - dynamodb:DeleteTable
+                  - "iam:*"
+                  - rekognition:RecognizeCelebrities
+                  - rekognition:SearchFacesByImage
+                  - rekognition:IndexFaces
+                Resource: "*"
+              - Sid: OnlyOwnParameters
+                Effect: Deny
+                Action: [ssm:GetParameter, ssm:GetParameters, ssm:GetParametersByPath, ssm:GetParameterHistory]
+                NotResource:
+                  - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/dyf/*
+      Tags:
+        - { Key: Project, Value: doxx-yourself-first }
+        - { Key: Owner, Value: !Ref OwnerTag }
+
+  AppInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: dyf-ec2-app-profile
+      Roles: [!Ref AppRole]
+
+  AuditorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: dyf-auditor-role
+      Description: Read-only security auditor for Doxx Yourself First
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { AWS: !Sub "arn:aws:iam::${AWS::AccountId}:root" }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/SecurityAudit
+      Tags:
+        - { Key: Project, Value: doxx-yourself-first }
+        - { Key: Owner, Value: !Ref OwnerTag }
+
+  DeveloperRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: dyf-developer-role
+      Description: Deploy-only developer for Doxx Yourself First; cannot read user photos
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { AWS: !Sub "arn:aws:iam::${AWS::AccountId}:root" }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: dyf-developer-deploy-only
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: Observe
+                Effect: Allow
+                Action:
+                  - ec2:DescribeInstances
+                  - ec2:DescribeInstanceStatus
+                  - ssm:DescribeInstanceInformation
+                  - ssm:ListCommands
+                  - ssm:ListCommandInvocations
+                  - ssm:GetCommandInvocation
+                  - cloudfront:GetDistribution
+                  - cloudfront:ListDistributions
+                  - "logs:Describe*"
+                  - "logs:Get*"
+                  - logs:FilterLogEvents
+                Resource: "*"
+              - Sid: DeployArtifacts
+                Effect: Allow
+                Action: [s3:PutObject, s3:GetObject, s3:ListBucket]
+                Resource:
+                  - !Sub arn:aws:s3:::dyf-deploy-${AWS::AccountId}
+                  - !Sub arn:aws:s3:::dyf-deploy-${AWS::AccountId}/*
+              - Sid: RunDeployOnTaggedInstanceOnly
+                Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/*
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/Project: doxx-yourself-first
+              - Sid: RunShellDocument
+                Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub arn:aws:ssm:${AWS::Region}::document/AWS-RunShellScript
+              - Sid: StartStopTaggedInstance
+                Effect: Allow
+                Action: [ec2:StartInstances, ec2:StopInstances, ec2:RebootInstances]
+                Resource: !Sub arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/*
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/Project: doxx-yourself-first
+              - Sid: DevelopersNeverSeeUserPhotos
+                Effect: Deny
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource: !Sub arn:aws:s3:::dyf-app-${AWS::AccountId}/*
+              - Sid: NoDestructiveOps
+                Effect: Deny
+                Action: [ec2:TerminateInstances, "iam:*", dynamodb:DeleteTable, s3:DeleteBucket]
+                Resource: "*"
+      Tags:
+        - { Key: Project, Value: doxx-yourself-first }
+        - { Key: Owner, Value: !Ref OwnerTag }
+
+  # ---------------------------------------------------------------- Network + compute
+  WebSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: dyf-web-sg
+      GroupDescription: "Doxx Yourself First: HTTP only from CloudFront origin-facing IPs; no SSH"
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          SourcePrefixListId: !Ref CloudFrontPrefixListId
+          Description: CloudFront origin-facing only
+      # Declaring egress removes the default allow-all rule: HTTPS only.
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+          Description: HTTPS to AWS APIs and package repos
+      Tags:
+        - { Key: Name, Value: dyf-web-sg }
+        - { Key: Project, Value: doxx-yourself-first }
+        - { Key: Owner, Value: !Ref OwnerTag }
+
+  WebInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref AppInstanceProfile
+      # No KeyName: there is no SSH key pair. Access is through SSM Session Manager only.
+      NetworkInterfaces:
+        - DeviceIndex: "0"
+          SubnetId: !Ref SubnetId
+          AssociatePublicIpAddress: true
+          GroupSet: [!Ref WebSecurityGroup]
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+        HttpEndpoint: enabled
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 16
+            VolumeType: gp3
+            Encrypted: true
+            DeleteOnTermination: true
+      Tags:
+        - { Key: Name, Value: dyf-web }
+        - { Key: Project, Value: doxx-yourself-first }
+        - { Key: Owner, Value: !Ref OwnerTag }
+      # Same content as infra/bootstrap-userdata.sh (runtime only; the app is shipped later by up.sh).
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          set -euxo pipefail
+          dnf -y install nginx tar gzip jq
+          dnf -y install nodejs22 nodejs22-npm
+          if ! command -v node >/dev/null 2>&1; then
+            ln -sf "$(ls /usr/bin/node-22 | head -1)" /usr/local/bin/node
+            ln -sf "$(ls /usr/bin/npm-22 | head -1)" /usr/local/bin/npm
+          fi
+          node --version
+          id dyf >/dev/null 2>&1 || useradd --system --no-create-home --shell /sbin/nologin dyf
+          mkdir -p /opt/dyf /var/www/dyf /etc/dyf
+          chown -R dyf:dyf /opt/dyf
+          chmod 750 /etc/dyf
+          cat >/etc/sysctl.d/90-dyf.conf <<'SYSCTL'
+          net.ipv4.conf.all.accept_redirects = 0
+          net.ipv4.conf.all.send_redirects = 0
+          net.ipv4.conf.all.accept_source_route = 0
+          net.ipv4.tcp_syncookies = 1
+          SYSCTL
+          sysctl --system
+          systemctl enable nginx
+          echo "bootstrap complete" > /var/log/dyf-bootstrap.done
+
+  # ---------------------------------------------------------------- CloudFront
+  SecurityHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: dyf-security-headers
+        Comment: Doxx Yourself First strict security headers
+        SecurityHeadersConfig:
+          XSSProtection: { Override: true, Protection: true, ModeBlock: true }
+          FrameOptions: { Override: true, FrameOption: DENY }
+          ReferrerPolicy: { Override: true, ReferrerPolicy: strict-origin-when-cross-origin }
+          ContentTypeOptions: { Override: true }
+          StrictTransportSecurity:
+            Override: true
+            IncludeSubdomains: true
+            Preload: false
+            AccessControlMaxAgeSec: 31536000
+          ContentSecurityPolicy:
+            Override: true
+            ContentSecurityPolicy: !Sub >-
+              default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+              font-src 'self' https://fonts.gstatic.com data:;
+              img-src 'self' data: blob: https://dyf-app-${AWS::AccountId}.s3.amazonaws.com https://dyf-app-${AWS::AccountId}.s3.us-east-1.amazonaws.com https://maps.geo.us-east-1.amazonaws.com;
+              connect-src 'self' https://cognito-idp.us-east-1.amazonaws.com https://cognito-identity.us-east-1.amazonaws.com https://dyf-app-${AWS::AccountId}.s3.amazonaws.com https://dyf-app-${AWS::AccountId}.s3.us-east-1.amazonaws.com https://maps.geo.us-east-1.amazonaws.com;
+              frame-ancestors 'none'; base-uri 'self';
+              form-action 'self' https://dyf-app-${AWS::AccountId}.s3.amazonaws.com https://dyf-app-${AWS::AccountId}.s3.us-east-1.amazonaws.com;
+              object-src 'none'; upgrade-insecure-requests; worker-src 'self'; manifest-src 'self'
+        CustomHeadersConfig:
+          Items:
+            - Header: Permissions-Policy
+              Value: camera=(), microphone=(), geolocation=(), payment=()
+              Override: true
+        RemoveHeadersConfig:
+          Items:
+            - Header: Server
+
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      Tags:
+        - { Key: Project, Value: doxx-yourself-first }
+        - { Key: Owner, Value: !Ref OwnerTag }
+      DistributionConfig:
+        Comment: Doxx Yourself First
+        Enabled: true
+        DefaultRootObject: index.html
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_100
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+        Origins:
+          - Id: dyf-ec2
+            DomainName: !GetAtt WebInstance.PublicDnsName
+            OriginCustomHeaders:
+              - HeaderName: X-Origin-Verify
+                HeaderValue: !Ref OriginSecret
+            CustomOriginConfig:
+              HTTPPort: 80
+              HTTPSPort: 443
+              OriginProtocolPolicy: http-only
+              OriginSSLProtocols: [TLSv1.2]
+              OriginReadTimeout: 60
+              OriginKeepaliveTimeout: 5
+        DefaultCacheBehavior:
+          TargetOriginId: dyf-ec2
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+          CachedMethods: [GET, HEAD]
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad          # CachingDisabled
+          OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac  # AllViewerExceptHostHeader
+          ResponseHeadersPolicyId: !Ref SecurityHeadersPolicy
+        CacheBehaviors:
+          - PathPattern: /assets/*
+            TargetOriginId: dyf-ec2
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD]
+            CachedMethods: [GET, HEAD]
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6        # CachingOptimized
+            ResponseHeadersPolicyId: !Ref SecurityHeadersPolicy
+
+  # ---------------------------------------------------------------- Runtime config read by deploy-on-instance.sh
+  AppConfigParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /dyf/app-config
+      Type: String
+      Description: Doxx Yourself First non-secret runtime config
+      Value: !Sub >-
+        {"AWS_REGION":"${AWS::Region}","APP_BUCKET":"dyf-app-${AWS::AccountId}","SCANS_TABLE":"dyf-scans",
+        "USER_POOL_ID":"${UserPool}","USER_POOL_CLIENT_ID":"${UserPoolClient}","BEDROCK_MODEL_ID":"${BedrockModelId}",
+        "ALLOWED_ORIGIN":"https://${Distribution.DomainName}","PORT":"3000"}
+      Tags:
+        Project: doxx-yourself-first
+        Owner: !Ref OwnerTag
+
+Outputs:
+  AppUrl:
+    Value: !Sub https://${Distribution.DomainName}
+  DistributionId:
+    Value: !Ref Distribution
+  InstanceId:
+    Value: !Ref WebInstance
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
+  AppBucketName:
+    Value: !Ref AppBucket
+  ScansTableName:
+    Value: !Ref ScansTable

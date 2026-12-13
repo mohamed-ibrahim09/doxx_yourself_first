@@ -152,6 +152,10 @@ To try the UI without AWS: `cd frontend && npm run dev:mock` serves the app with
 
 ---
 
+### Switch it off and on (CloudFormation)
+
+The whole environment is a single stack. `infra/cloudformation/down.sh` removes it, `infra/cloudformation/up.sh` recreates it and redeploys the saved release. See [docs/CLOUDFORMATION.md](docs/CLOUDFORMATION.md).
+
 ## 🛠️ Tech Stack
 
 | Layer | Technology |

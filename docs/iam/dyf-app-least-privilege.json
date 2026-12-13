@@ -75,17 +75,34 @@
       "Resource": "*"
     },
     {
-      "Sid": "BedrockNova2Lite",
+      "Sid": "BedrockHaiku55",
       "Effect": "Allow",
       "Action": [
         "bedrock:InvokeModel"
       ],
       "Resource": [
-        "arn:aws:bedrock:us-east-1:339713022428:inference-profile/us.amazon.nova-2-lite-v1:0",
-        "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-2-lite-v1:0",
-        "arn:aws:bedrock:us-east-2::foundation-model/amazon.nova-2-lite-v1:0",
-        "arn:aws:bedrock:us-west-2::foundation-model/amazon.nova-2-lite-v1:0"
+        "arn:aws:bedrock:us-east-1:339713022428:inference-profile/us.anthropic.claude-haiku-5-5",
+        "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-5-5",
+        "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-5-5",
+        "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-5-5"
       ]
+    },
+    {
+      "Sid": "ComprehendPiiDetection",
+      "Effect": "Allow",
+      "Action": [
+        "comprehend:DetectPiiEntities"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "TextractFormAnalysis",
+      "Effect": "Allow",
+      "Action": [
+        "textract:AnalyzeDocument",
+        "textract:AnalyzeID"
+      ],
+      "Resource": "*"
     },
     {
       "Sid": "ReadAppConfig",
@@ -105,7 +122,6 @@
         "s3:PutBucketAcl",
         "s3:PutObjectAcl",
         "s3:PutBucketPublicAccessBlock",
-        "s3:DeleteBucketPublicAccessBlock",
         "s3:PutAccountPublicAccessBlock",
         "s3:PutBucketOwnershipControls",
         "s3:DeleteBucket",
